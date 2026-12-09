@@ -39,6 +39,14 @@ class OSPFGraph:
             for network_link_info in router.get("links", {}).get("network", []):
                 network_cidr = network_link_info["id"]
                 cost = network_link_info["metric"]
+                if network_cidr not in self.networks:
+                    # BIRD prints the link ID in brackets (e.g. "[10.69.13.40]") when it has
+                    # no network LSA for the transit link, so we can't know who else is on it
+                    print(
+                        f"WARN: Router {router_id} links to network {network_cidr}, "
+                        f"but we didn't find a network entry for it. Skipping this link."
+                    )
+                    continue
                 for other_router_id in self.networks[network_cidr]["routers"]:
                     if other_router_id != router_id:
                         network_connected_routers.append({"id": other_router_id, "metric": cost})

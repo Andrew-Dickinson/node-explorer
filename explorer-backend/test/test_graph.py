@@ -1,3 +1,4 @@
+import copy
 import datetime
 import json
 import math
@@ -107,6 +108,25 @@ def test_metadata():
 
     assert graph.get_networks_for_node("10.69.0.1") == graph._graph.nodes["10.69.0.1"]["networks"]
     assert graph.get_networks_for_node("10.69.0.2") == graph._graph.nodes["10.69.0.2"]["networks"]
+
+
+def test_router_link_to_unknown_network_is_skipped():
+    # BIRD prints a transit link's ID in brackets (e.g. "[10.69.13.40]") when it has no
+    # network LSA for it, so there is no entry for it under "networks"
+    ospf_dict = copy.deepcopy(TEST_THREE_NODE_GRAPH_WITH_METADATA)
+    routers = ospf_dict["areas"]["0.0.0.0"]["routers"]
+    routers["10.69.0.2"]["links"]["network"] = [{"id": "[10.69.13.40]", "metric": 10}]
+
+    graph = OSPFGraph(load_data=False)
+    graph.update_link_data(ospf_dict)
+
+    # The unknown network adds no edges, and everything else loads as normal
+    assert len(graph._graph.edges) == 4
+    assert len(graph._graph.nodes) == 3
+    assert list(graph._graph.out_edges("10.69.0.2")) == [("10.69.0.2", "10.69.0.1")]
+    assert graph._graph.nodes["10.69.0.2"]["networks"] == {
+        "router": [{"id": "10.69.0.1", "metric": 10}]
+    }
 
 
 def test_contains_node():
